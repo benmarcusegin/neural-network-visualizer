@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Language Model in Slow Motion · Neural Network Visualizer</title>
+  <meta name="description" content="Watch an open-source language model (SmolLM2) build its answer token by token, layer by layer, right in your browser." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23101834%27/%3E%3Ccircle cx=%279%27 cy=%2710%27 r=%273%27 fill=%27%233ee6d0%27/%3E%3Ccircle cx=%279%27 cy=%2722%27 r=%273%27 fill=%27%233ee6d0%27/%3E%3Ccircle cx=%2723%27 cy=%2716%27 r=%273.5%27 fill=%27%235b8cff%27/%3E%3Cpath d=%27M9 10L23 16M9 22L23 16%27 stroke=%27%23e6ecff%27 stroke-width=%271.5%27/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/llm.css" />
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.min.js" } }
+  </script>
+</head>
+<body class="llm-page">
+  <div id="scene"></div>
+
+  <header class="topbar panel">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Neural Network Visualizer</h1>
+        <p class="sub">Language model in slow motion · runs entirely in your browser</p>
+      </div>
+    </div>
+    <nav class="mode-switch" aria-label="Network type">
+      <a href="index.html">Dense network</a>
+      <a href="index.html#cnn">Convolutional network</a>
+      <a href="llm.html" class="active">Language model</a>
+    </nav>
+    <p class="hint">
+      <strong>Space</strong> play/pause · <strong>← →</strong> step · click a candidate to force it ·
+      hover a layer for its top guesses
+    </p>
+  </header>
+
+  <!-- Left: prompt + settings -->
+  <div class="left-col">
+    <section class="panel">
+      <h2>Ask the model</h2>
+      <textarea id="prompt" rows="3" placeholder="Ask a short question…">What is the capital of France?</textarea>
+      <div class="chips" id="examples"></div>
+      <button id="genBtn" class="btn btn-accent gen-btn" disabled>▶ Generate</button>
+      <div class="model-status" id="modelStatus">
+        <div class="progress"><span id="loadBar"></span></div>
+        <p id="loadText">Checking for a downloaded model…</p>
+        <button id="loadBtn" class="btn btn-small" hidden>Download model</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Settings</h2>
+      <label class="field">
+        <span>Model</span>
+        <select id="modelSel"></select>
+      </label>
+      <label class="field">
+        <span>Temperature <b id="tempVal"></b></span>
+        <input type="range" id="temp" min="0" max="1.5" step="0.05" value="0.3" />
+      </label>
+      <p class="help" id="tempHelp"></p>
+      <label class="field">
+        <span>Max answer length <b id="maxVal"></b></span>
+        <input type="range" id="maxTok" min="10" max="250" step="10" value="80" />
+      </label>
+      <label class="field check"><input type="checkbox" id="lensChk" checked /> Layer-by-layer guesses <small>(slower)</small></label>
+      <label class="field">
+        <span>Seed</span>
+        <input type="number" id="seed" value="7" min="1" max="99999" />
+      </label>
+    </section>
+  </div>
+
+  <!-- Right: candidates + attention -->
+  <aside class="side">
+    <section class="panel">
+      <h2 id="candTitle">Next-token candidates</h2>
+      <ul class="cands" id="cands"><li class="empty">Generate an answer to see the candidates.</li></ul>
+      <p class="help">Click a candidate to <b>force</b> it and see where the answer goes instead.</p>
+    </section>
+    <section class="panel">
+      <h2>What it paid attention to</h2>
+      <label class="field">
+        <span>Layer</span>
+        <select id="attnLayer"><option value="all">All layers (average)</option></select>
+      </label>
+      <ul class="attn" id="attnList"><li class="empty">–</li></ul>
+      <p class="help" id="sinkNote"></p>
+    </section>
+  </aside>
+
+  <!-- Bottom: answer + explanation + playback -->
+  <div class="bottom-dock">
+    <section class="panel answer-panel">
+      <div class="answer-head">
+        <h2>Answer, token by token</h2>
+        <span class="speed-note" id="speedNote"></span>
+      </div>
+      <div class="answer" id="answer"><span class="muted">The answer appears here one token at a time. Each chip is one token, shaded by how confident the model was.</span></div>
+      <div class="story" id="story"></div>
+    </section>
+    <footer class="panel controls">
+      <button class="btn btn-small icon" id="firstBtn" title="Back to the first token">⏮</button>
+      <button class="btn btn-small icon" id="backBtn" title="Previous token (←)">◀</button>
+      <button class="btn btn-small btn-accent play" id="playBtn" title="Play / pause (space)">▶ Play</button>
+      <button class="btn btn-small icon" id="fwdBtn" title="Next token (→)">▶|</button>
+      <label class="ctl">
+        <span>Speed <b id="speedVal"></b></span>
+        <input type="range" id="speed" min="0" max="5" step="1" value="2" />
+      </label>
+      <label class="ctl check" title="Gently sway the 3D view"><input type="checkbox" id="rotateChk" checked /> Sway</label>
+      <button id="resetViewBtn" class="btn btn-small icon" title="Reset the 3D view">⟲</button>
+    </footer>
+  </div>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <script type="module" src="js/llm/app.js"></script>
+</body>
+</html>

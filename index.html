@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural Network Visualizer · MNIST</title>
+  <meta name="description" content="Draw a digit and watch a dense network and a convolutional network classify it in real time, in 3D." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23101834%27/%3E%3Ccircle cx=%279%27 cy=%2710%27 r=%273%27 fill=%27%233ee6d0%27/%3E%3Ccircle cx=%279%27 cy=%2722%27 r=%273%27 fill=%27%233ee6d0%27/%3E%3Ccircle cx=%2723%27 cy=%2716%27 r=%273.5%27 fill=%27%235b8cff%27/%3E%3Cpath d=%27M9 10L23 16M9 22L23 16%27 stroke=%27%23e6ecff%27 stroke-width=%271.5%27/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <!-- 3D network fills the background -->
+  <div id="scene"></div>
+
+  <header class="topbar panel">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Neural Network Visualizer</h1>
+        <p class="sub">MNIST · runs entirely in your browser</p>
+      </div>
+    </div>
+    <div class="mode-switch" role="tablist" aria-label="Network type">
+      <button role="tab" data-mode="mlp" class="active">Dense network</button>
+      <button role="tab" data-mode="cnn">Convolutional network</button>
+      <a href="llm.html">Language model</a>
+    </div>
+    <p class="hint">
+      <strong>Draw:</strong> drag on the grid (right-click erases).
+      <strong>3D:</strong> drag rotate · right-drag pan · scroll zoom · hover a cell.
+    </p>
+  </header>
+
+  <!-- Left column: drawing pad + (CNN) feature maps -->
+  <div class="left-col">
+    <section class="panel draw-panel">
+      <h2>Draw a digit</h2>
+      <div class="pad-row">
+        <div class="pad-wrap">
+          <canvas id="pad" width="280" height="280" aria-label="Drawing pad"></canvas>
+          <div class="pad-grid" aria-hidden="true"></div>
+          <p class="pad-empty" id="padEmpty">Draw 0–9 here</p>
+        </div>
+        <div class="sample-col" id="sampleButtons" title="Load a real MNIST test digit"></div>
+      </div>
+      <div class="btn-row">
+        <button id="clearBtn" class="btn">Clear</button>
+        <button id="randomBtn" class="btn btn-accent">Random sample</button>
+      </div>
+      <div class="input-preview">
+        <canvas id="preview" width="28" height="28" aria-label="Network input, 28 by 28"></canvas>
+        <p>What the network sees:<br /><span>28×28, centered by mass like MNIST</span></p>
+      </div>
+    </section>
+
+    <section class="panel maps-panel" id="mapsPanel" hidden>
+      <h2>Inside the convolutions</h2>
+      <p class="maps-label">Conv 1 filters <span>(5×5, green +, red −)</span></p>
+      <div class="maps-grid cols-8" id="kernels"></div>
+      <p class="maps-label">Conv 1 feature maps <span>(24×24)</span></p>
+      <div class="maps-grid cols-8" id="maps1"></div>
+      <p class="maps-label">Conv 2 feature maps <span>(8×8)</span></p>
+      <div class="maps-grid cols-8" id="maps2"></div>
+    </section>
+  </div>
+
+  <!-- Right: probabilities + overview -->
+  <aside class="side">
+    <section class="panel">
+      <h2>Digit probabilities</h2>
+      <div class="prediction">
+        <span class="pred-digit" id="predDigit">–</span>
+        <span class="pred-label" id="predLabel">Waiting for input</span>
+        <button class="link-btn" id="whyBtn" hidden>Why?</button>
+      </div>
+      <ul class="probs" id="probs"></ul>
+    </section>
+
+    <section class="panel">
+      <h2 id="overviewTitle">Network overview</h2>
+      <dl class="stats" id="stats"></dl>
+      <details class="layers">
+        <summary>Layers</summary>
+        <div id="layerCards"></div>
+      </details>
+    </section>
+  </aside>
+
+  <!-- Bottom: walkthrough card + view controls -->
+  <div class="bottom-dock">
+  <section class="panel tour" id="tour" hidden aria-live="polite">
+    <div class="tour-head">
+      <span class="tour-step" id="tourStep">Step 1</span>
+      <h3 id="tourTitle"></h3>
+      <div class="tour-dots" id="tourDots"></div>
+      <button class="tour-close" id="tourClose" aria-label="Close walkthrough" title="Close (Esc)">×</button>
+    </div>
+    <div class="tour-body">
+      <div class="tour-visual" id="tourVisual"></div>
+      <div class="tour-text" id="tourText"></div>
+    </div>
+    <div class="tour-foot">
+      <span class="tour-keys">← → to step through</span>
+      <button id="tourPrev" class="btn btn-small">← Back</button>
+      <button id="tourPlay" class="btn btn-small">Auto-play</button>
+      <button id="tourNext" class="btn btn-small btn-accent">Next →</button>
+    </div>
+  </section>
+
+  <footer class="panel controls">
+    <button id="tourBtn" class="btn btn-small btn-accent tour-btn">▶ Explain step by step</button>
+    <label class="ctl">
+      <span>Connections <b id="connVal"></b></span>
+      <input type="range" id="connSlider" min="100" max="4000" step="100" value="1500" />
+    </label>
+    <label class="ctl" id="spreadCtl" hidden>
+      <span>Map spacing <b id="spreadVal"></b></span>
+      <input type="range" id="spreadSlider" min="1" max="3" step="0.1" value="1" />
+    </label>
+    <label class="ctl check"><input type="checkbox" id="rotateChk" checked /> Auto-rotate</label>
+    <label class="ctl check"><input type="checkbox" id="labelsChk" checked /> Labels</label>
+    <button id="resetViewBtn" class="btn btn-small">Reset view</button>
+    <span class="legend" title="Line colour = sign of activation × weight"><i class="pos"></i>excites <i class="neg"></i>inhibits</span>
+  </footer>
+  </div>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <div id="loading" class="loading">Loading networks…</div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
